@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+env/
+
+# Segredos / ambiente
+.env
+.env.*
+*.local
+
+# Node (se usar jsdom etc. para testes locais)
+node_modules/
+
+# SO / editor
+.DS_Store
+Thumbs.db
+*.log
+
+# Arquivos de dados que não devem ir pro repo
+*.ics.bak

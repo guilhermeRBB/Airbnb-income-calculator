@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel Airbnb — Simulador &amp; Calendário (offline, sem login)</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --card2:#273449; --text:#e2e8f0;
+    --muted:#94a3b8; --accent:#38bdf8; --green:#22c55e; --red:#ef4444;
+    --gray:#64748b; --amber:#f59e0b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.45;padding:24px}
+  h1{font-size:22px;margin:0 0 4px}
+  h2{font-size:17px;margin:0 0 12px;color:var(--accent)}
+  .banner{background:#14321f;border:1px solid var(--green);color:#bbf7d0;
+    padding:10px 14px;border-radius:10px;font-size:13px;margin-bottom:22px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid #334155;border-radius:14px;
+    padding:18px 20px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  input[type=range]{flex:1;accent-color:var(--accent)}
+  input[type=number]{width:110px;background:var(--card2);border:1px solid #475569;
+    color:var(--text);border-radius:8px;padding:6px 8px;font-size:14px}
+  .val{font-variant-numeric:tabular-nums;color:var(--accent);min-width:54px;
+    text-align:right;font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:14px}
+  th,td{padding:6px 8px;text-align:right;border-bottom:1px solid #334155}
+  th{color:var(--muted);font-weight:600;text-align:right}
+  td:first-child,th:first-child{text-align:left}
+  .total-row{font-weight:700;color:var(--accent);border-top:2px solid #475569}
+  .kpis{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
+  .kpi{flex:1;background:var(--card2);border-radius:10px;padding:12px 14px;min-width:120px}
+  .kpi .n{font-size:20px;font-weight:700}
+  .kpi .l{font-size:11px;color:var(--muted)}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin:6px 0 12px;flex-wrap:wrap}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:3px;
+    vertical-align:middle;margin-right:5px}
+  .month{margin-bottom:18px}
+  .month h3{font-size:14px;margin:0 0 8px;color:var(--text)}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal .dow{font-size:10px;color:var(--muted);text-align:center;padding:2px}
+  .day{aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:center;
+    align-items:center;border-radius:7px;font-size:12px;background:var(--card2);
+    border:1px solid #334155}
+  .day.empty{background:transparent;border:none}
+  .day.booking{background:rgba(239,68,68,.22);border-color:var(--red);color:#fecaca}
+  .day.blocked{background:rgba(100,116,139,.30);border-color:var(--gray);color:#cbd5e1}
+  .day.gap{background:rgba(34,197,94,.20);border-color:var(--green);color:#bbf7d0}
+  .day .tag{font-size:8px;opacity:.85}
+  .note{font-size:12px;color:var(--muted);margin-top:10px}
+  code{background:#0b1220;padding:1px 6px;border-radius:5px;color:#7dd3fc}
+  .connect{background:var(--card2);border:1px dashed #475569;border-radius:10px;
+    padding:12px 14px;margin-bottom:16px}
+  .connect input[type=url]{flex:1;min-width:200px;background:var(--bg);
+    border:1px solid #475569;color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px}
+  button{cursor:pointer;background:var(--accent);color:#06283d;border:none;
+    border-radius:8px;padding:8px 14px;font-weight:700;font-size:13px}
+  button.ghost{background:transparent;border:1px solid #475569;color:var(--muted)}
+  .status{font-size:13px;margin-top:10px;min-height:18px}
+  .status.ok{color:var(--green)} .status.err{color:var(--red)}
+  .status.info{color:var(--accent)}
+  .hidden{display:none}
+  .badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;
+    background:#14321f;color:#bbf7d0;border:1px solid var(--green);margin-left:8px}
+  .badge.demo{background:#3a2d0a;color:#fde68a;border-color:var(--amber)}
+  .seg{display:flex;gap:6px;margin-bottom:10px}
+  .seg button{background:transparent;border:1px solid #475569;color:var(--muted)}
+  .seg button.active{background:var(--accent);color:#06283d}
+</style>
+</head>
+<body>
+  <h1>Painel Airbnb — versão de demonstração</h1>
+  <div class="banner">
+    ✅ <b>100% offline e sem login.</b> Este painel NÃO acessa a conta do Airbnb,
+    não faz scraping e não envia nenhum dado para lugar nenhum. Tudo roda no seu
+    navegador, no seu computador. Os dados abaixo são de <b>exemplo</b> (um calendário
+    fictício) só para mostrar como funciona. Quando o dono do imóvel quiser, dá pra
+    conectar o calendário real via link iCal (somente-leitura) sem risco.
+  </div>
+
+  <div class="grid">
+    <!-- ============ SIMULADOR DE RENDA ============ -->
+    <div class="card">
+      <h2>📈 Simulador de renda</h2>
+      <div class="seg" style="margin-bottom:14px">
+        <button id="simAnualBtn" class="active" onclick="setSim('anual')">📊 Anual (em %)</button>
+        <button id="simMensalBtn" onclick="setSim('mensal')">🗓️ Mensal (em dias)</button>
+      </div>
+
+      <!-- ============ PAINEL ANUAL (% dos dias ocupados) ============ -->
+      <div id="simAnual">
+        <label>Diária (R$)</label>
+        <div class="row">
+          <input type="range" id="price" min="50" max="2000" step="10" value="250">
+          <input type="number" id="priceN" value="250">
+          <span class="val" id="priceV">R$250</span>
+        </div>
+        <label>Taxa de limpeza (R$)</label>
+        <div class="row">
+          <input type="range" id="clean" min="0" max="500" step="10" value="120">
+          <input type="number" id="cleanN" value="120">
+          <span class="val" id="cleanV">R$120</span>
+        </div>
+        <label>Ocupação média das noites (%)</label>
+        <div class="row">
+          <input type="range" id="occ" min="0" max="100" step="1" value="60">
+          <input type="number" id="occN" value="60">
+          <span class="val" id="occV">60%</span>
+        </div>
+        <label>Estadia média (noites)</label>
+        <div class="row">
+          <input type="range" id="stay" min="1" max="14" step="0.5" value="3">
+          <input type="number" id="stayN" value="3">
+          <span class="val" id="stayV">3,0</span>
+        </div>
+        <label>Comissão Airbnb (%) — descontada do anfitrião</label>
+        <div class="row">
+          <input type="range" id="comm" min="0" max="15" step="0.5" value="3">
+          <input type="number" id="commN" value="3">
+          <span class="val" id="commV">3%</span>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><div class="n" id="kpiNet">R$0</div><div class="l">Líquido/ano</div></div>
+          <div class="kpi"><div class="n" id="kpiGross">R$0</div><div class="l">Bruto/ano</div></div>
+          <div class="kpi"><div class="n" id="kpiNights">0</div><div class="l">Noites/ano</div></div>
+          <div class="kpi"><div class="n" id="kpiBk">0</div><div class="l">Reservas/ano</div></div>
+        </div>
+        <table id="tbl">
+          <thead><tr><th>Mês</th><th>Ocup.</th><th>Noites</th><th>Reservas</th><th>Bruto</th><th>Líquido</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="note">Sazonalidade considerada: verão (dez–fev) e fim de ano com
+          multiplicador de demanda. Ajuste os valores e veja tudo recalcular na hora.</div>
+      </div>
+
+      <!-- ============ PAINEL MENSAL (dias ocupados digitados) ============ -->
+      <div id="simMensal" class="hidden">
+        <label>Diária (R$)</label>
+        <div class="row">
+          <input type="range" id="m_price" min="50" max="2000" step="10" value="250">
+          <input type="number" id="m_priceN" value="250">
+          <span class="val" id="m_priceV">R$250</span>
+        </div>
+        <label>Taxa de limpeza (R$)</label>
+        <div class="row">
+          <input type="range" id="m_clean" min="0" max="500" step="10" value="120">
+          <input type="number" id="m_cleanN" value="120">
+          <span class="val" id="m_cleanV">R$120</span>
+        </div>
+        <label>Estadia média (noites)</label>
+        <div class="row">
+          <input type="range" id="m_stay" min="1" max="14" step="0.5" value="3">
+          <input type="number" id="m_stayN" value="3">
+          <span class="val" id="m_stayV">3,0</span>
+        </div>
+        <label>Comissão Airbnb (%) — descontada do anfitrião</label>
+        <div class="row">
+          <input type="range" id="m_comm" min="0" max="15" step="0.5" value="3">
+          <input type="number" id="m_commN" value="3">
+          <span class="val" id="m_commV">3%</span>
+        </div>
+        <div class="note">Agora digite, mês a mês, quantos <b>dias</b> o imóvel ficou (ou vai ficar)
+          ocupado — número exato. As colunas recalculam sozinhas ao digitar.</div>
+        <div class="kpis">
+          <div class="kpi"><div class="n" id="mkpiNet">R$0</div><div class="l">Líquido/ano</div></div>
+          <div class="kpi"><div class="n" id="mkpiGross">R$0</div><div class="l">Bruto/ano</div></div>
+          <div class="kpi"><div class="n" id="mkpiDays">0</div><div class="l">Dias/ano</div></div>
+          <div class="kpi"><div class="n" id="mkpiBk">0</div><div class="l">Reservas/ano</div></div>
+        </div>
+        <table id="tblMonthly">
+          <thead><tr><th>Mês</th><th>Dias ocup.</th><th>Reservas</th>
+            <th>Bruto</th><th>Comissão</th><th>Líquido</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="note">Os dias já vêm pré-preenchidos pela sazonalidade (igual à aba Anual),
+          mas você pode apagar e digitar o número exato de cada mês.</div>
+      </div>
+    </div>
+
+    <!-- ============ CALENDÁRIO ============ -->
+    <div class="card">
+      <h2>📅 Calendário — onde estão os "buracos"
+        <span id="srcBadge" class="badge demo">EXEMPLO</span></h2>
+
+      <div class="connect">
+        <div class="seg">
+          <button id="tabUrl" class="active" onclick="setMode('url')">🔗 Colar link iCal</button>
+          <button id="tabFile" onclick="setMode('file')">📂 Subir arquivo .ics</button>
+          <button id="tabText" onclick="setMode('text')">📋 Colar texto</button>
+        </div>
+
+        <div id="paneUrl" class="row">
+          <input type="url" id="icalUrl" placeholder="https://www.airbnb.com.br/calendar/ical/XXXX.ics?key=YYYY">
+          <button onclick="loadFromUrl()">Carregar</button>
+        </div>
+
+        <div id="paneFile" class="hidden row">
+          <input type="file" id="icalFile" accept=".ics,text/calendar">
+          <button onclick="loadFromFile()">Ler arquivo</button>
+        </div>
+
+        <div id="paneText" class="hidden">
+          <textarea id="icalText" rows="4" placeholder="Cole aqui o conteúdo do arquivo .ics (começa com BEGIN:VCALENDAR)"
+            style="width:100%;background:var(--bg);color:var(--text);border:1px solid #475569;border-radius:8px;padding:8px;font-size:12px"></textarea>
+          <div class="row" style="margin-top:8px"><button onclick="loadFromText()">Usar este texto</button></div>
+        </div>
+
+        <div id="status" class="status"></div>
+        <div id="statusHelp" class="note hidden"></div>
+      </div>
+
+      <div class="legend">
+        <span><span class="sw" style="background:rgba(239,68,68,.5)"></span>Reservado</span>
+        <span><span class="sw" style="background:rgba(100,116,139,.6)"></span>Bloqueado pelo anfitrião</span>
+        <span><span class="sw" style="background:rgba(34,197,94,.5)"></span>Buraco livre (dá pra encaixar)</span>
+      </div>
+      <div id="calendars"></div>
+      <div class="note" id="gapNote"></div>
+      <div class="note" id="demoNote">Exemplo: com este calendário fictício, há períodos livres entre
+        as reservas — justamente onde dá pra tentar uma nova hospedagem. O mesmo
+        cálculo funciona no calendário real via iCal.</div>
+    </div>
+  </div>
+
+<script>
+/* ---------- dados de exemplo (iCal fictício, só demonstração) ---------- */
+const SAMPLE_ICS = `BEGIN:VCALENDAR
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260905
+DTEND;VALUE=DATE:20260909
+SUMMARY:Reserved
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260909
+DTEND;VALUE=DATE:20260912
+SUMMARY:Not available (host)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20260918
+DTEND;VALUE=DATE:20260924
+SUMMARY:Reserved
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261002
+DTEND;VALUE=DATE:20261008
+SUMMARY:Reserved
+END:VEVENT
+END:VCALENDAR`;
+
+const MONTHS=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const SEASON={1:1.10,2:1.15,3:0.95,4:0.90,5:0.90,6:0.95,7:1.05,8:1.05,9:0.95,10:0.95,11:1.00,12:1.20};
+
+/* ---------- parser iCal mínimo (espelha o do Python) ---------- */
+function parseICS(text){
+  const lines=text.replace(/\r/g,'').split('\n').map(l=>l.trim());
+  const events=[];let cur=null,inEv=false;
+  for(const line of lines){
+    if(line==='BEGIN:VEVENT'){inEv=true;cur={};continue;}
+    if(line==='END:VEVENT'){inEv=false;if(cur&&cur.start&&cur.end)events.push(cur);cur=null;continue;}
+    if(!inEv||!cur)continue;
+    const idx=line.indexOf(':');if(idx<0)continue;
+    const head=line.slice(0,idx),val=line.slice(idx+1);
+    if(head.startsWith('DTSTART'))cur.start=val.slice(0,8);
+    else if(head.startsWith('DTEND'))cur.end=val.slice(0,8);
+    else if(head==='SUMMARY')cur.summary=val;
+  }
+  events.forEach(e=>{
+    const s=(e.summary||'').toLowerCase();
+    if(s.includes('block')||s.includes('not available')||s.includes('unavailable'))e.type='blocked';
+    else if(s.includes('reserved')||s.includes('book'))e.type='booking';
+    else e.type='other';
+  });
+  return events;
+}
+function d(s){return new Date(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8)+'T00:00:00Z');}
+
+/* ---------- status map (dia -> tipo) ---------- */
+function eventsToStatus(events){
+  const status={};
+  for(const e of events){
+    if(e.type!=='booking'&&e.type!=='blocked')continue;
+    let cur=d(e.start);const end=d(e.end);
+    while(cur<end){
+      const k=cur.toISOString().slice(0,10);
+      if(!(e.type==='blocked'&&status[k]==='booking'))status[k]=e.type;
+      cur.setUTCDate(cur.getUTCDate()+1);
+    }
+  }
+  return status;
+}
+
+/* ---------- buracos (janela) ---------- */
+function findGaps(status, wStart, wEnd){
+  let cur=null;const gaps=[];const probe=new Date(wStart);
+  function kOf(dt){return dt.toISOString().slice(0,10);}
+  while(probe<=wEnd){
+    const k=kOf(probe);
+    if(!status[k]){if(!cur)cur={start:new Date(probe)};cur.end=new Date(probe);}
+    else{if(cur){gaps.push({start:cur.start,end:cur.end});cur=null;}}
+    probe.setUTCDate(probe.getUTCDate()+1);
+  }
+  if(cur)gaps.push({start:cur.start,end:cur.end});
+  return gaps;
+}
+
+/* ---------- render calendário a partir de status ---------- */
+function renderCalendarFromStatus(status, months, srcLabel){
+  let html='';
+  let gstart=null,gend=null;
+  // janela = do 1o dia do primeiro mês ao fim do último mês
+  for(const [y,mo] of months){
+    const first=new Date(Date.UTC(y,mo,1));
+    const dim=new Date(Date.UTC(y,mo+1,0)).getUTCDate();
+    const dow=(first.getUTCDay()+6)%7;
+    let cells='';
+    ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].forEach(x=>cells+=`<div class="dow">${x}</div>`);
+    for(let i=0;i<dow;i++)cells+=`<div class="day empty"></div>`;
+    for(let day=1;day<=dim;day++){
+      const dt=new Date(Date.UTC(y,mo,day));
+      const k=dt.toISOString().slice(0,10);
+      const st=status[k];
+      let cls='day',tag='';
+      if(st==='booking'){cls+=' booking';tag='RES';}
+      else if(st==='blocked'){cls+=' blocked';tag='BLOQ';}
+      else {cls+=' gap';tag='livre';}
+      cells+=`<div class="${cls}">${day}<span class="tag">${tag}</span></div>`;
+    }
+    html+=`<div class="month"><h3>${MONTHS[mo]} ${y}</h3><div class="cal">${cells}</div></div>`;
+  }
+  calendars.innerHTML=html;
+
+  // janela de buracos = meses inteiros
+  const wStart=new Date(Date.UTC(months[0][0],months[0][1],1));
+  const last=months[months.length-1];
+  const wEnd=new Date(Date.UTC(last[0],last[1]+1,0));
+  const gaps=findGaps(status,wStart,wEnd);
+  const totalGapNights=gaps.reduce((a,g)=>a+(Math.round((g.end-g.start)/86400000)+1),0);
+  gapNote.innerHTML=`🟢 <b>${gaps.length}</b> buraco(s) livre(s) somando <b>${totalGapNights}</b> noite(s) — `+
+    gaps.map(g=>`${g.start.toLocaleDateString('pt-BR')}→${g.end.toLocaleDateString('pt-BR')}`).join(' · ');
+  srcBadge.textContent=srcLabel;
+  srcBadge.className='badge'+(srcLabel==='EXEMPLO'?' demo':'');
+  demoNote.classList.toggle('hidden',srcLabel!=='EXEMPLO');
+}
+
+/* meses de uma janela a partir dos eventos (amplia 1 mês antes/depois) */
+function monthsFromEvents(events){
+  if(!events.length)return [[2026,8],[2026,9]];
+  let min=null,max=null;
+  for(const e of events){const s=d(e.start),en=d(e.end);
+    if(!min||s<min)min=s;if(!max||en>max)max=en;}
+  // estende 1 mês antes e depois
+  const m0=new Date(Date.UTC(min.getUTCFullYear(),min.getUTCMonth()-1,1));
+  const m1=new Date(Date.UTC(max.getUTCFullYear(),max.getUTCMonth()+1,1));
+  const out=[];let cur=new Date(Date.UTC(m0.getUTCFullYear(),m0.getUTCMonth(),1));
+  while(cur<=m1){out.push([cur.getUTCFullYear(),cur.getUTCMonth()]);cur.setUTCMonth(cur.getUTCMonth()+1);}
+  return out;
+}
+
+function loadEvents(text, label){
+  const evs=parseICS(text);
+  if(!evs.length){setStatus('err','Não encontrei nenhum evento (BEGIN:VEVENT) no conteúdo.');return;}
+  const status=eventsToStatus(evs);
+  renderCalendarFromStatus(status, monthsFromEvents(evs), label);
+  setStatus('ok',`✓ ${label}: ${evs.length} evento(s) carregado(s).`);
+}
+
+/* ---------- simulador: tabela ANUAL (projeção por %) ---------- */
+function computeAnnual(){
+  const price=+priceN.value, clean=+cleanN.value, occ=+occN.value/100,
+        stay=+stayN.value, comm=+commN.value/100, year=2026;
+  let body='', totNet=0,totGross=0,totNights=0,totBk=0;
+  for(let m=1;m<=12;m++){
+    const dim=new Date(year,m,0).getDate();
+    const occEff=Math.min(occ*SEASON[m],1);
+    const nights=Math.round(dim*occEff);
+    const bk=nights>0?Math.max(1,Math.round(nights/stay)):0;
+    const gross=nights*price+bk*clean;
+    const net=gross-gross*comm;
+    totNet+=net;totGross+=gross;totNights+=nights;totBk+=bk;
+    body+=`<tr><td>${MONTHS[m-1]}</td><td>${(occEff*100).toFixed(0)}%</td>
+      <td>${nights}</td><td>${bk}</td>
+      <td>R$${gross.toFixed(0)}</td><td>R$${net.toFixed(0)}</td></tr>`;
+  }
+  document.querySelector('#tbl tbody').innerHTML=body+
+    `<tr class="total-row"><td>Ano</td><td>—</td><td>${totNights}</td><td>${totBk}</td>
+     <td>R$${totGross.toFixed(0)}</td><td>R$${totNet.toFixed(0)}</td></tr>`;
+  // KPIs do topo refletem a projeção anual por %
+  kpiNet.textContent='R$'+totNet.toFixed(0);
+  kpiGross.textContent='R$'+totGross.toFixed(0);
+  kpiNights.textContent=totNights;
+  kpiBk.textContent=totBk;
+}
+
+/* ---------- simulador: tabela MENSAL interativa (digita dias ocupados) ---------- */
+const YEAR=2026;
+let monthlyBuilt=false;
+
+function buildMonthly(){
+  // cria as linhas com input de dias uma única vez
+  const tb=document.querySelector('#tblMonthly tbody');
+  let html='';
+  for(let m=1;m<=12;m++){
+    const dim=new Date(YEAR,m,0).getDate();
+    const occEff=Math.min((+occN.value/100)*SEASON[m],1);
+    const def=Math.round(dim*occEff);
+    html+=`<tr data-m="${m}" data-dim="${dim}">
+      <td>${MONTHS[m-1]}</td>
+      <td><input type="number" min="0" max="${dim}" value="${def}" id="d${m}"
+        style="width:62px;background:var(--card2);border:1px solid #475569;color:var(--text);border-radius:6px;padding:4px 6px;font-size:13px">
+        <span style="color:var(--muted);font-size:11px">/ ${dim}</span></td>
+      <td class="c-bk">0</td>
+      <td class="c-gross">R$0</td>
+      <td class="c-comm">R$0</td>
+      <td class="c-net">R$0</td>
+    </tr>`;
+  }
+  html+=`<tr class="total-row"><td>Ano</td>
+    <td class="c-totdays">0 / 365</td>
+    <td class="c-totbk">0</td>
+    <td class="c-totgross">R$0</td>
+    <td class="c-totcomm">R$0</td>
+    <td class="c-totnet">R$0</td></tr>`;
+  tb.innerHTML=html;
+  // liga eventos
+  for(let m=1;m<=12;m++){
+    document.getElementById('d'+m).addEventListener('input',computeMonthly);
+  }
+  monthlyBuilt=true;
+}
+
+function computeMonthly(){
+  const price=+m_priceN.value, clean=+m_cleanN.value, stay=+m_stayN.value,
+        comm=+m_commN.value/100;
+  let tNet=0,tGross=0,tComm=0,tDays=0,tBk=0;
+  for(let m=1;m<=12;m++){
+    const dim=new Date(YEAR,m,0).getDate();
+    let days=parseInt(document.getElementById('d'+m).value||'0',10);
+    if(isNaN(days))days=0;
+    if(days<0)days=0; if(days>dim)days=dim; // trava no máximo do mês
+    const bk=days>0?Math.max(1,Math.round(days/stay)):0;
+    const gross=days*price+bk*clean;
+    const commission=Math.round(gross*comm);
+    const net=gross-commission;
+    tNet+=net;tGross+=gross;tComm+=commission;tDays+=days;tBk+=bk;
+    const tr=document.querySelector(`#tblMonthly tbody tr[data-m="${m}"]`);
+    tr.querySelector('.c-bk').textContent=bk;
+    tr.querySelector('.c-gross').textContent='R$'+gross.toFixed(0);
+    tr.querySelector('.c-comm').textContent='R$'+commission.toFixed(0);
+    tr.querySelector('.c-net').textContent='R$'+net.toFixed(0);
+  }
+  const tb=document.querySelector('#tblMonthly tbody');
+  tb.querySelector('.c-totdays').textContent=tDays+' / 365';
+  tb.querySelector('.c-totbk').textContent=tBk;
+  tb.querySelector('.c-totgross').textContent='R$'+tGross.toFixed(0);
+  tb.querySelector('.c-totcomm').textContent='R$'+tComm.toFixed(0);
+  tb.querySelector('.c-totnet').textContent='R$'+tNet.toFixed(0);
+  // KPIs do painel mensal
+  mkpiNet.textContent='R$'+tNet.toFixed(0);
+  mkpiGross.textContent='R$'+tGross.toFixed(0);
+  mkpiDays.textContent=tDays;
+  mkpiBk.textContent=tBk;
+}
+
+/* alterna entre os painéis Anual e Mensal */
+function setSim(which){
+  document.getElementById('simAnualBtn').classList.toggle('active',which==='anual');
+  document.getElementById('simMensalBtn').classList.toggle('active',which==='mensal');
+  document.getElementById('simAnual').classList.toggle('hidden',which!=='anual');
+  document.getElementById('simMensal').classList.toggle('hidden',which!=='mensal');
+}
+
+/* recalcula tudo (chamado pelos sliders) */
+function compute(){ computeAnnual(); computeMonthly(); }
+
+/* ---------- conexão iCal ---------- */
+function setMode(m){
+  ['url','file','text'].forEach(x=>{
+    document.getElementById('tab'+x.charAt(0).toUpperCase()+x.slice(1)).classList.toggle('active',x===m);
+    document.getElementById('pane'+x.charAt(0).toUpperCase()+x.slice(1)).classList.toggle('hidden',x!==m);
+  });
+}
+function setStatus(kind,msg){
+  const el=document.getElementById('status');
+  el.className='status '+kind; el.textContent=msg;
+  document.getElementById('statusHelp').classList.add('hidden');
+}
+function showHelp(msg){
+  const el=document.getElementById('statusHelp');
+  el.classList.remove('hidden'); el.innerHTML=msg;
+}
+
+async function loadFromUrl(){
+  const url=document.getElementById('icalUrl').value.trim();
+  if(!url){setStatus('err','Cole o link iCal primeiro.');return;}
+  setStatus('info','⏳ Buscando...');
+  try{
+    // tenta direto; se CORS bloquear, tenta o proxy local (serve.py)
+    let text=null, usedProxy=false;
+    try{
+      const r=await fetch(url);
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      text=await r.text();
+    }catch(e){
+      // fallback: proxy local na mesma pasta (python serve.py)
+      try{
+        const r2=await fetch('/api/ical?url='+encodeURIComponent(url));
+        if(!r2.ok) throw new Error('proxy HTTP '+r2.status);
+        text=await r2.text(); usedProxy=true;
+      }catch(e2){
+        setStatus('err','O navegador bloqueou a leitura direta (CORS) e o proxy local não está rodando.');
+        showHelp('Como resolver (escolha 1):<br>'+
+          '1) Abra o link no seu navegador, selecione tudo (Ctrl+A), copie (Ctrl+C) e cole na aba '+
+          '<b>📋 Colar texto</b> acima.<br>'+
+          '2) Ou rode o proxy local: na pasta do projeto execute <code>python serve.py</code> e '+
+          'abra <code>http://localhost:8000</code> — aí o link funciona direto, sem CORS.');
+        return;
+      }
+    }
+    loadEvents(text, usedProxy?'REAL (via proxy)':'REAL');
+  }catch(err){
+    setStatus('err','Erro: '+err.message);
+  }
+}
+
+function loadFromFile(){
+  const f=document.getElementById('icalFile').files[0];
+  if(!f){setStatus('err','Escolha um arquivo .ics.');return;}
+  const rd=new FileReader();
+  rd.onload=()=>loadEvents(rd.result,'REAL');
+  rd.onerror=()=>setStatus('err','Falha ao ler o arquivo.');
+  rd.readAsText(f);
+}
+function loadFromText(){
+  const t=document.getElementById('icalText').value.trim();
+  if(!t){setStatus('err','Cole o conteúdo do .ics.');return;}
+  loadEvents(t,'REAL');
+}
+
+/* ---------- liga sliders + inputs ---------- */
+function bind(id,idN,fmt){
+  const s=document.getElementById(id), n=document.getElementById(idN), v=document.getElementById(id+'V');
+  function upd(fromSlider){
+    if(fromSlider)n.value=s.value;else s.value=n.value;
+    v.textContent=fmt(n.value); compute();
+  }
+  s.addEventListener('input',()=>upd(true));
+  n.addEventListener('input',()=>upd(false));
+}
+bind('price','priceN',v=>'R$'+v);
+bind('clean','cleanN',v=>'R$'+v);
+bind('occ','occN',v=>v+'%');
+bind('stay','stayN',v=>(+v).toFixed(1));
+bind('comm','commN',v=>v+'%');
+// sliders do painel MENSAL (espelhados, ocupação em dias)
+bind('m_price','m_priceN',v=>'R$'+v);
+bind('m_clean','m_cleanN',v=>'R$'+v);
+bind('m_stay','m_stayN',v=>(+v).toFixed(1));
+bind('m_comm','m_commN',v=>v+'%');
+
+/* ---------- inicializa com o exemplo ---------- */
+buildMonthly();
+compute();
+renderCalendarFromStatus(eventsToStatus(parseICS(SAMPLE_ICS)), [[2026,8],[2026,9]], 'EXEMPLO');
+</script>
+</body>
+</html>
